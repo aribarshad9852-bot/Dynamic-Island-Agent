@@ -1,0 +1,7 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+# Tests live inside each package and run through the root vitest config.
+onlyBuiltDependencies:
+  - esbuild
+  - tsx

@@ -1,0 +1,22 @@
+# Build context hygiene: keep the image small and the cache effective.
+.git
+.github
+.toolchain
+node_modules
+**/node_modules
+**/dist
+**/target
+download
+outputs
+upload
+skills
+scripts/shots
+*.log
+*.db
+*.db-wal
+*.db-shm
+*.zip
+.crossbuild*.log
+.toolchain-rustup.log
+docker-compose.yml
+Dockerfile

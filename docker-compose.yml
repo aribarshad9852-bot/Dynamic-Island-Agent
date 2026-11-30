@@ -1,0 +1,20 @@
+# One command to start the Agent Island demo.
+#
+#   docker compose up --build
+#   → open http://localhost:8080
+#
+# What you get: the real island UI (browser mode, deterministic mock daemon —
+# every state interactive, no API key), the full state gallery, and the
+# settings page. The Windows desktop shell is built from the same source
+# (scripts\setup-windows.ps1 or .github/workflows/release.yml).
+
+services:
+  agent-island:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: agent-island:demo
+    container_name: agent-island-demo
+    ports:
+      - "8080:8080"
+    restart: unless-stopped

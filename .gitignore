@@ -1,0 +1,25 @@
+skills/
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+
+# toolchains installed inside the workspace (rustup, pnpm shims)
+.toolchain/
+
+# runtime artifacts
+apps/daemon/dist/
+apps/island/dist/
+apps/island/src-tauri/target/
+apps/island/src-tauri/gen/
+
+# local databases / dev data — never commit user task data
+*.db
+*.db-wal
+*.db-shm
+.dev-data/
+
+# secrets — keys belong in the OS credential store, never in the repo
+.env
+.env.*
+!.env.example
