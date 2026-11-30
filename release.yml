@@ -1,0 +1,72 @@
+# Builds the Agent Island Windows installers (MSI + NSIS .exe) on a real
+# Windows runner and uploads them as artifacts.
+#
+# Usage:
+#   1. Push this repository to GitHub.
+#   2. Actions → "Build Windows installers" → Run workflow.
+#   3. Download `agent-island-windows` from the run's Artifacts section.
+#
+# The installers are unsigned (no certificate configured); Windows SmartScreen
+# will ask for confirmation on first run. Add signing secrets later via
+# `bundle.windows.certificateThumbprint` + a signing step.
+
+name: Build Windows installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/island/src-tauri
+
+      - name: Install workspace dependencies
+        run: pnpm install
+
+      - name: Build packages (contracts, core, daemon, UI)
+        run: pnpm build
+
+      - name: Run test suite
+        run: pnpm test
+
+      - name: Build Tauri release bundle (MSI + NSIS)
+        working-directory: apps/island
+        run: pnpm tauri build
+
+      - name: Collect artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-artifacts | Out-Null
+          $bundle = "apps/island/src-tauri/target/release/bundle"
+          Copy-Item "$bundle/msi/*.msi" dist-artifacts/ -ErrorAction SilentlyContinue
+          Copy-Item "$bundle/nsis/*.exe" dist-artifacts/ -ErrorAction SilentlyContinue
+          # Raw (unpackaged) shell executable + WebView2 loader, for testing
+          Copy-Item "apps/island/src-tauri/target/release/*.exe" dist-artifacts/ -ErrorAction SilentlyContinue
+          Get-ChildItem dist-artifacts
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-island-windows
+          path: dist-artifacts/
+          if-no-files-found: error
