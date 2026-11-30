@@ -1,0 +1,933 @@
+/* ==========================================================================
+   Island window chrome, compact pill, expanded panel, motion.
+   Only transform / opacity / clip-path are animated (spec §3).
+   ========================================================================== */
+
+.window-root {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 10px; /* top = work-area top + 10 DIPs (handled natively too) */
+  background: transparent;
+}
+
+.island {
+  position: relative;
+  background: var(--surface);
+  color: var(--text-primary);
+  transform-origin: top center;
+  will-change: transform, opacity;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--hairline),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: box-shadow 240ms var(--ease-soft), transform 160ms var(--ease-soft);
+}
+
+/* State presence — a soft accent halo (static, smoothed by the transition
+   above; never an idle animation loop). Color is always paired with an
+   icon + label in the pill, so it is a reinforcement, not the signal. */
+.island[data-state="listening"] {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 122, 165, 0.35),
+    0 0 28px rgba(255, 122, 165, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.island[data-state="running"],
+.island[data-state="planning"],
+.island[data-state="completing"] {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(130, 164, 255, 0.3),
+    0 0 30px rgba(130, 164, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.island[data-state="awaitingApproval"] {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 208, 116, 0.35),
+    0 0 30px rgba(255, 208, 116, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.island[data-state="complete"] {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(128, 223, 167, 0.3),
+    0 0 26px rgba(128, 223, 167, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.island[data-state="failed"] {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 113, 113, 0.3),
+    0 0 24px rgba(255, 113, 113, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* Compact hover: 1-DIP lift (transform-only). Layered hover elevation lives
+   on ::after so it never overrides the state halo above. */
+.island[data-presentation="compact"]:hover {
+  transform: translateY(-1px);
+}
+.island::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
+  opacity: 0;
+  transition: opacity 200ms var(--ease-soft);
+  pointer-events: none;
+}
+.island:hover::after {
+  opacity: 1;
+}
+
+/* The window is sized natively by Rust; the island shape follows the
+   presentation mode. Scale animation sells the morph during resize. */
+.island[data-presentation="compact"] {
+  width: var(--compact-w);
+  height: var(--compact-h);
+  border-radius: var(--compact-radius);
+}
+
+.island[data-presentation="expanded"] {
+  width: var(--expanded-w);
+  height: var(--expanded-h);
+  border-radius: var(--expanded-radius);
+}
+
+/* Small work-area fallbacks (spec §2): <1080 → 540×344; <620 → width−24 */
+.island[data-workarea="narrow"] {
+  width: 540px;
+}
+.island[data-workarea="tiny"] {
+  width: calc(100vw - 24px);
+}
+
+/* The window is sized natively by Rust; the island shape follows the
+   presentation mode. No fill-mode: keyframes end at the resting state
+   (scale 1, opacity 1) so the pill never sticks mid-morph (a previous
+   contract keyframe ended at scale 0.62 with `both` and left the pill
+   visibly shrunken) and hover transforms keep working after the morph. */
+.island[data-presentation="expanded"].anim.expand {
+  animation: island-expand var(--dur-expand) var(--ease-expand);
+}
+.island[data-presentation="compact"].anim.contract {
+  animation: island-contract var(--dur-contract) var(--ease-contract);
+}
+
+/* Expand: grows out of the pill with a 1.5% overshoot settle — springy. */
+@keyframes island-expand {
+  0% {
+    transform: scale(0.42);
+    opacity: 0.6;
+  }
+  70% {
+    transform: scale(1.015);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+/* Contract: the pill appears slightly tight, then settles. */
+@keyframes island-contract {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* Press feedback: 80 ms scale to 0.98 then restore */
+.pressable {
+  transition: transform var(--dur-press) var(--ease-soft);
+}
+.pressable:active {
+  transform: scale(0.98);
+}
+
+/* ---------------- Compact pill ---------------- */
+
+.compact {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  gap: var(--space-2);
+  cursor: default;
+}
+
+.compact .mode-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.compact .divider {
+  width: 1px;
+  height: 20px;
+  background: var(--hairline);
+  flex: none;
+}
+
+.compact .sentence {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.compact .sentence[data-swap] {
+  animation: swap-in var(--dur-progress) var(--ease-soft) both;
+}
+
+.compact .tail {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.compact .queue-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Mode icon tinting — each state pairs icon + label (never color alone) */
+.mode-icon[data-tone="working"] { color: var(--accent-working); background: var(--wash-working); }
+.mode-icon[data-tone="listening"] { color: var(--accent-listening); background: var(--wash-listening); }
+.mode-icon[data-tone="approval"] { color: var(--accent-approval); background: var(--wash-approval); }
+.mode-icon[data-tone="success"] { color: var(--accent-success); background: var(--wash-success); }
+.mode-icon[data-tone="error"] { color: var(--accent-error); background: var(--wash-error); }
+.mode-icon[data-tone="idle"] { color: var(--text-secondary); background: transparent; }
+
+/* ---------------- Expanded panel ---------------- */
+
+.expanded {
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr) 152px; /* 302 center on 640 */
+  gap: 0;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-4);
+  box-sizing: border-box;
+}
+
+.expanded[data-columns="one"] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+/* Approval is the moment: single-column mode drops the rails so the card
+   owns the full panel (they previously wrapped into cramped rows above and
+   below the card). */
+.expanded[data-columns="one"] .rail {
+  display: none;
+}
+
+.rail {
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.rail + .rail {
+  border-left: 1px solid var(--hairline);
+}
+
+.rail .rail-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-disabled);
+  padding: 0 var(--space-1);
+}
+
+.glance-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.glance-item .glance-value {
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Empty-state glance items sit quiet: no raised card, just a dim line. */
+.glance-item.glance-empty {
+  background: transparent;
+  border-color: transparent;
+  padding-left: var(--space-1);
+}
+.glance-item.glance-empty .glance-value {
+  color: var(--text-disabled);
+}
+
+.center-panel {
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  overflow: hidden;
+  /* Vertical balance: without the input row (running states) the stack
+     centers instead of hugging the top; the input row's auto margin and
+     the result card's auto margins share the free space below. */
+  justify-content: center;
+}
+
+.center-panel[data-swap] {
+  animation: panel-swap var(--dur-swap) var(--ease-soft) both;
+}
+
+@keyframes panel-swap {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.objective {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.activity-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.progress-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.progress-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.progress-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+
+.progress-fill {
+  position: relative;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent-working);
+  transition: width 180ms var(--ease-soft), background-color var(--dur-progress) linear;
+  overflow: hidden;
+}
+
+/* Running shimmer — a light sweep over the fill. Transform-only (the
+   gradient element translates; the fill itself never repaints layout). */
+.progress-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  transform: translateX(-100%);
+  animation: progress-shimmer 1.3s var(--ease-soft) infinite;
+}
+.progress-fill[data-tone="success"]::after,
+.progress-fill[data-tone="error"]::after {
+  animation: none;
+  opacity: 0;
+}
+
+@keyframes progress-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.progress-fill[data-tone="success"] { background: var(--accent-success); }
+.progress-fill[data-tone="error"] { background: var(--accent-error); }
+
+/* Step timeline (expanded center) */
+.step-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  overflow: hidden;
+  min-height: 0;
+}
+
+.step-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 12px;
+  color: var(--text-secondary);
+  padding: 2px var(--space-1);
+  border-radius: 6px;
+}
+
+.step-row[data-state="pending"] { color: var(--text-disabled); }
+.step-row[data-state="succeeded"] { color: var(--text-secondary); }
+.step-row[data-state="running"] { color: var(--text-primary); }
+.step-row[data-state="failed"] { color: var(--accent-error); }
+.step-row .step-icon { flex: none; }
+
+/* Result card */
+.result-card {
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  padding: var(--space-3);
+  font-size: 12.5px;
+  color: var(--text-primary);
+  overflow: auto;
+  white-space: pre-wrap;
+  user-select: text;
+  min-height: 0;
+  /* Centers vertically between the objective area and the input row. */
+  margin-block: auto;
+}
+
+/* ---------------- Approval card ---------------- */
+
+.approval-card {
+  background: var(--surface-raised);
+  border: 1px solid rgba(255, 208, 116, 0.35);
+  border-radius: 12px;
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Single-column approval: the card fills the panel and its rows center
+    vertically (no dead space above/below a small card). */
+.expanded[data-columns="one"] .approval-card {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.approval-card.anim-arrival {
+  animation: approval-arrive var(--dur-approval) var(--ease-expand) both,
+    approval-pulse 640ms var(--ease-soft) 1 both;
+}
+
+@keyframes approval-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* One amber edge pulse on arrival (never repeated) */
+@keyframes approval-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 208, 116, 0.0); }
+  40% { box-shadow: 0 0 0 3px rgba(255, 208, 116, 0.35); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 208, 116, 0.0); }
+}
+
+.approval-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-approval);
+}
+
+.approval-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.approval-facts b {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.approval-actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+/* ---------------- Buttons ---------------- */
+
+.btn {
+  appearance: none;
+  border: 1px solid var(--hairline);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  transition: background-color 130ms var(--ease-soft), border-color 130ms var(--ease-soft),
+    color 130ms var(--ease-soft), transform var(--dur-press) var(--ease-soft);
+}
+
+.btn:hover {
+  background: #1b1b21;
+}
+
+.btn.primary {
+  background: var(--accent-working);
+  border-color: transparent;
+  color: #0b1020;
+  font-weight: 600;
+}
+.btn.primary:hover { background: #93b1ff; }
+
+.btn.approve {
+  background: var(--accent-approval);
+  border-color: transparent;
+  color: #201703;
+  font-weight: 600;
+}
+.btn.approve:hover { background: #ffdb93; }
+
+.btn.danger {
+  color: var(--accent-error);
+  border-color: rgba(255, 113, 113, 0.4);
+}
+.btn.danger:hover { background: var(--wash-error); }
+
+.btn.ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.btn.ghost:hover { background: var(--surface-raised); color: var(--text-primary); }
+
+.btn.icon-only {
+  padding: 6px;
+  min-width: 28px;
+  justify-content: center;
+}
+
+/* ---------------- Error settle (140 ms, low amplitude, once) ---------------- */
+
+.anim-settle {
+  animation: settle var(--dur-error) var(--ease-soft) 1 both;
+}
+
+@keyframes settle {
+  0% { transform: translateX(0); }
+  30% { transform: translateX(-3px); }
+  65% { transform: translateX(2px); }
+  100% { transform: translateX(0); }
+}
+
+/* ---------------- Waveform: runs ONLY while capturing ---------------- */
+
+.waveform {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+}
+
+.waveform-bar {
+  width: 3px;
+  border-radius: 1.5px;
+  background: var(--accent-listening);
+  height: 6px;
+  animation: wave 1.1s var(--ease-soft) infinite;
+}
+
+.waveform-bar:nth-child(2) { animation-delay: 0.09s; }
+.waveform-bar:nth-child(3) { animation-delay: 0.18s; }
+.waveform-bar:nth-child(4) { animation-delay: 0.27s; }
+.waveform-bar:nth-child(5) { animation-delay: 0.36s; }
+
+@keyframes wave {
+  0%, 100% { height: 5px; opacity: 0.7; }
+  50% { height: 15px; opacity: 1; }
+}
+
+/* ---------------- Transcription input row (expanded) ---------------- */
+
+.input-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.input-row input[type="text"],
+.input-row textarea {
+  flex: 1;
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline);
+  color: var(--text-primary);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.input-row input::placeholder,
+.input-row textarea::placeholder {
+  color: var(--text-disabled);
+}
+
+/* Focus: a soft accent ring on the task input (the one place typing happens). */
+.input-row input:focus-visible,
+.input-row textarea:focus-visible {
+  border-color: rgba(157, 185, 255, 0.7);
+  box-shadow: 0 0 0 2px rgba(157, 185, 255, 0.16);
+  outline: none;
+}
+
+/* Native controls join the dark theme (gallery controls, wherever a select
+   rides an input row). */
+.input-row select {
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline);
+  color: var(--text-primary);
+  border-radius: 10px;
+  padding: 6px 8px;
+  font: inherit;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent-working);
+}
+
+/* ---------------- Quiet dot (post-completion compact) ---------------- */
+
+.quiet-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-success);
+  animation: dot-pop 300ms var(--ease-expand) 1;
+}
+
+/* One-shot satisfaction moments: the success line pops in, the quiet dot
+   lands with a soft overshoot. Never repeated, never idle. */
+.activity-line[data-tone="success"] {
+  animation: success-pop 260ms var(--ease-expand) 1;
+}
+
+@keyframes dot-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.25); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes success-pop {
+  0% { transform: scale(0.94); opacity: 0.4; }
+  60% { transform: scale(1.02); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* ---------------- State gallery (demo / development) ---------------- */
+
+.gallery {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(1200px 400px at 50% -100px, #16161d 0%, #0c0c10 55%);
+  padding: var(--space-6);
+  overflow: auto;
+  user-select: text;
+}
+
+.gallery::-webkit-scrollbar {
+  width: 10px;
+}
+.gallery::-webkit-scrollbar-thumb {
+  background: #23232a;
+  border-radius: 5px;
+}
+.gallery::-webkit-scrollbar-thumb:hover {
+  background: #2c2c34;
+}
+
+.gallery-hero h1 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+.gallery-hero .tagline {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.gallery-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 0;
+}
+
+.gallery-nav {
+  display: flex;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-2);
+}
+
+.gallery-nav a {
+  color: var(--accent-working);
+  font-size: 12.5px;
+  text-decoration: none;
+}
+
+.gallery-nav a:hover {
+  text-decoration: underline;
+}
+
+.gallery h1 {
+  font-size: 18px;
+  margin: 0 0 var(--space-2);
+}
+
+.gallery p.lede {
+  color: var(--text-secondary);
+  margin: var(--space-4) 0 var(--space-4);
+  max-width: 640px;
+}
+
+.gallery-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  /* Expanded stages (680px) fit one per row — center them so the grid
+     doesn't leave a dead column on the right. */
+  justify-content: center;
+}
+
+.gallery-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.gallery-item .label {
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.gallery-stage {
+  position: relative;
+  width: 400px;
+  height: 120px;
+  background:
+    linear-gradient(180deg, #191920 0%, #131318 100%);
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  display: flex;
+  justify-content: center;
+  padding-top: 10px;
+  overflow: hidden;
+  transition: transform 160ms var(--ease-soft), box-shadow 160ms var(--ease-soft);
+}
+
+.gallery-stage:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.gallery-stage.expanded-stage {
+  height: 396px;
+  width: 680px;
+}
+
+/* Credits card (gallery footer) */
+.gallery-credits {
+  margin-top: var(--space-6);
+  max-width: 640px;
+  padding: var(--space-4);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #121218 0%, #0e0e13 100%);
+}
+
+.gallery-credits .credits-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.gallery-credits p {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.gallery-credits .credits-tech {
+  color: var(--text-disabled);
+  font-size: 12px;
+}
+
+/* Settings shell (separate window) */
+.settings-root {
+  position: fixed;
+  inset: 0;
+  background: var(--surface);
+  display: grid;
+  grid-template-columns: 200px 1fr;
+}
+
+.settings-nav {
+  border-right: 1px solid var(--hairline);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 220px;
+}
+
+.settings-nav button {
+  text-align: left;
+  background: transparent;
+  border: 0;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  white-space: nowrap;
+}
+
+.settings-nav button[aria-current="true"] {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+
+.settings-body {
+  padding: var(--space-5) var(--space-6);
+  overflow: auto;
+  user-select: text;
+}
+
+.settings-body h2 {
+  font-size: 16px;
+  margin: 0 0 var(--space-1);
+}
+
+.settings-body .section-lede {
+  color: var(--text-secondary);
+  margin: 0 0 var(--space-4);
+  max-width: 560px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.setting-row .desc {
+  color: var(--text-secondary);
+  font-size: 12px;
+  max-width: 420px;
+}
+
+.setting-row select,
+.setting-row input[type="text"],
+.setting-row input[type="password"] {
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline);
+  color: var(--text-primary);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  /* Consistent control column: every text input and select shares one
+     width so the right edge of the settings rows aligns. */
+  width: 320px;
+  max-width: 45vw;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  border-radius: 999px;
+  padding: 2px 8px;
+  border: 1px solid var(--hairline);
+  color: var(--text-secondary);
+}
+
+.badge[data-tone="ok"] { color: var(--accent-success); border-color: rgba(128, 223, 167, 0.35); }
+.badge[data-tone="warn"] { color: var(--accent-approval); border-color: rgba(255, 208, 116, 0.35); }
+.badge[data-tone="error"] { color: var(--accent-error); border-color: rgba(255, 113, 113, 0.35); }

@@ -1,0 +1,147 @@
+/* ==========================================================================
+   Agent Island — design tokens (spec §2, exact values)
+   Dark OLED-first. All dimensions in DIPs (CSS px at 100% DPI).
+   Color never communicates state alone: every colored state pairs an icon,
+   a label, and a live-region announcement.
+   ========================================================================== */
+
+:root {
+  /* Surfaces */
+  --surface: #09090b;            /* main surface — opaque on OLED */
+  --surface-raised: #141419;     /* raised cards */
+  --hairline: rgba(255, 255, 255, 0.12);
+  --hairline-strong: rgba(255, 255, 255, 0.2);
+
+  /* Text */
+  --text-primary: #f7f7fa;
+  --text-secondary: #a8a9b3;
+  --text-disabled: #6d6f78;
+
+  /* Accents */
+  --accent-working: #82a4ff;
+  --accent-listening: #ff7aa5;
+  --accent-approval: #ffd074;
+  --accent-success: #80dfa7;
+  --accent-error: #ff7171;
+
+  /* Accent washes (8–10% fills, used sparingly) */
+  --wash-working: rgba(130, 164, 255, 0.1);
+  --wash-listening: rgba(255, 122, 165, 0.1);
+  --wash-approval: rgba(255, 208, 116, 0.1);
+  --wash-success: rgba(128, 223, 167, 0.1);
+  --wash-error: rgba(255, 113, 113, 0.1);
+
+  /* Typography — Segoe UI Variable; never mimic SF Pro */
+  --font-ui: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI Variable",
+    "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", "Cascadia Mono", Consolas, monospace;
+
+  /* Layout grid: 4-DIP base grid; 8 standard spacing; 16 panel padding */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Island geometry */
+  --compact-w: 236px;
+  --compact-h: 42px;
+  --compact-radius: 21px;
+  --expanded-w: 640px;
+  --expanded-h: 344px;
+  --expanded-radius: 28px;
+
+  /* Motion (spec §3). Durations are ms; easings only on transform/opacity. */
+  --dur-press: 80ms;
+  --dur-intent: 100ms;
+  --dur-expand: 280ms;
+  --dur-contract: 170ms;
+  --dur-swap: 120ms;
+  --dur-progress: 100ms;
+  --dur-approval: 180ms;
+  --dur-complete: 220ms;
+  --dur-error: 140ms;
+  --dur-reduced: 80ms;
+  --ease-expand: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-contract: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-soft: cubic-bezier(0.33, 0, 0.67, 1);
+
+  /* Focus */
+  --focus-ring: 2px solid #9db9ff;
+  --focus-offset: 2px;
+}
+
+/* Reduced motion: applied via [data-motion="reduced"] on <html> by the app
+   when Windows "Show animations" is off or prefers-reduced-motion matches,
+   or the user sets it in Appearance & Motion. This is an accessibility
+   requirement, not an optional theme (spec §3). */
+[data-motion="reduced"] {
+  --dur-expand: var(--dur-reduced);
+  --dur-contract: var(--dur-reduced);
+  --dur-swap: var(--dur-reduced);
+  --dur-progress: var(--dur-reduced);
+  --dur-approval: var(--dur-reduced);
+  --dur-complete: var(--dur-reduced);
+  --dur-error: var(--dur-reduced);
+}
+
+[data-motion="reduced"] .waveform-bar,
+[data-motion="reduced"] .anim-pulse,
+[data-motion="reduced"] .anim-settle,
+[data-motion="reduced"] .progress-fill::after,
+[data-motion="reduced"] .quiet-dot,
+[data-motion="reduced"] .activity-line[data-tone="success"] {
+  animation: none !important;
+}
+
+/* Dark, OLED-first base */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+
+*:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Visually hidden (screen-reader-only) */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Predictable sizing everywhere (the pill is exactly 236×42 DIPs). */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
