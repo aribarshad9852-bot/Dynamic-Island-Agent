@@ -1,0 +1,25 @@
+{
+  "name": "@agent-island/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Typed, versioned contracts shared by the island UI, agent daemon, and Tauri shell: domain models, workflow/policy types, and the IPC protocol.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "zod": "^4.1.11"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
