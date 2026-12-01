@@ -90,7 +90,7 @@ docs/RUN.md.
 
 ## Credits
 
-Built by **【Your Name】** in 4–5 days and nights of continuous iteration —
+Built by **【Arib Arshad】** in 4–5 days and nights of continuous iteration —
 one person working hands-on with an AI coding agent, running loop after
 loop, debugging failures until every state, animation, and test came out
 right. The AI agent wrote a lot of the code; the direction, the debugging,
