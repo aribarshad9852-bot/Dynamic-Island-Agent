@@ -1,7 +1,6 @@
 # Credits
 
-**Built by 【Arib Arshad】** *(replace with your name — one edit in
-`apps/island/src/credits.ts`, `README.md`, and this file)*
+**Built by 【Arib Arshad】**
 
 Agent Island was built in **4–5 days and nights of continuous iteration** by
 one person working hands-on with an AI coding agent — running loop after
